@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1d2b1f" />
+<title>Gust Grove - blow the leaves into the bin</title>
+<style>
+  :root { --ink:#f3f7ea; --gold:#ffd166; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#141c15; color:var(--ink);
+    font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif; }
+  #app { position:fixed; inset:0; touch-action:none; }
+  canvas { display:block; width:100%; height:100%; }
+
+  #hud { position:fixed; inset:0; pointer-events:none; padding: calc(10px + env(safe-area-inset-top)) 14px 14px; }
+  .row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .pill { background:rgba(12,20,13,.62); border:1px solid rgba(255,255,255,.14); border-radius:999px;
+    padding:6px 12px; font-size:15px; font-weight:700; letter-spacing:.02em; backdrop-filter:blur(6px); }
+  .pill small { font-weight:600; opacity:.62; font-size:11px; letter-spacing:.08em; text-transform:uppercase; display:block; line-height:1.1; }
+  #timer { font-variant-numeric: tabular-nums; font-size:19px; }
+  #count { font-variant-numeric: tabular-nums; font-size:19px; text-align:right; }
+  #bar { margin:8px 2px 0; height:6px; border-radius:99px; background:rgba(255,255,255,.13); overflow:hidden; }
+  #barFill { height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#8dd06b,#ffd166); transition:width .12s linear; }
+
+  #hint { position:fixed; left:50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:rgba(12,20,13,.72); border:1px solid rgba(255,255,255,.14); border-radius:14px;
+    padding:9px 16px; font-size:14px; font-weight:600; text-align:center; max-width:86vw; line-height:1.35;
+    transition:opacity .35s ease; }
+  #hint.gone { opacity:0; }
+
+  .card { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:22px;
+    background:rgba(8,12,9,.55); backdrop-filter:blur(3px); }
+  .card[hidden] { display:none; }
+  .sheet { width:min(420px, 92vw); background:linear-gradient(180deg,#243322,#1a2419);
+    border:1px solid rgba(255,255,255,.14); border-radius:22px; padding:22px 20px; text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.45); }
+  .sheet h1 { margin:0 0 2px; font-size:26px; letter-spacing:.01em; }
+  .sheet h2 { margin:0 0 10px; font-size:20px; }
+  .sheet p { margin:0 0 14px; font-size:14px; line-height:1.45; opacity:.86; }
+  .stats { display:flex; justify-content:center; gap:18px; margin:6px 0 16px; }
+  .stat b { display:block; font-size:24px; font-variant-numeric:tabular-nums; color:var(--gold); }
+  .stat span { font-size:11px; text-transform:uppercase; letter-spacing:.09em; opacity:.7; }
+  button { pointer-events:auto; font:inherit; font-weight:800; font-size:17px; color:#16210f;
+    background:linear-gradient(180deg,#ffe08a,#ffc94a); border:0; border-radius:14px; padding:14px 26px;
+    box-shadow:0 6px 0 #b98a1f, 0 12px 24px rgba(0,0,0,.3); cursor:pointer; }
+  button:active { transform:translateY(2px); box-shadow:0 3px 0 #b98a1f; }
+  .stars { font-size:22px; letter-spacing:4px; color:var(--gold); margin:2px 0 8px; }
+  #load { position:fixed; inset:0; display:grid; place-items:center; background:#141c15; z-index:5; }
+  #load span { font-size:15px; opacity:.7; letter-spacing:.14em; text-transform:uppercase; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}</script>
+  <script type="module" crossorigin src="./game.js"></script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div class="row">
+    <div>
+      <div class="pill"><small>Time</small><span id="timer">0.00</span></div>
+    </div>
+    <div>
+      <div class="pill"><small>Leaves out</small><span id="count">0</span></div>
+    </div>
+  </div>
+  <div id="bar"><div id="barFill"></div></div>
+</div>
+
+<div id="hint">Hold anywhere: the air blast pushes leaves away from your finger</div>
+
+<div class="card" id="startCard">
+  <div class="sheet">
+    <h1>Gust Grove</h1>
+    <p>Blow every leaf into the bin. Hold the screen and the blast pushes leaves away from your finger. Press on the far side of a pile to push it home.</p>
+    <button id="playBtn">PLAY</button>
+  </div>
+</div>
+
+<div class="card" id="levelCard" hidden>
+  <div class="sheet">
+    <h2 id="levelTitle">Level clear</h2>
+    <div class="stars" id="levelStars">&#9733;&#9733;&#9733;</div>
+    <div class="stats">
+      <div class="stat"><b id="levelTime">0.00</b><span>Seconds</span></div>
+      <div class="stat"><b id="levelLeaves">0</b><span>Leaves</span></div>
+    </div>
+    <button id="nextBtn">NEXT YARD</button>
+  </div>
+</div>
+
+<div class="card" id="endCard" hidden>
+  <div class="sheet">
+    <h2>All three yards clear</h2>
+    <div class="stats">
+      <div class="stat"><b id="totalTime">0.00</b><span>Total</span></div>
+      <div class="stat"><b id="bestTime">0.00</b><span>Best</span></div>
+    </div>
+    <p id="endNote"></p>
+    <button id="againBtn">PLAY AGAIN</button>
+  </div>
+</div>
+
+<div id="load"><span>Loading</span></div>
+
+</body>
+</html>
